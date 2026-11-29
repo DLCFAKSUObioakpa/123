@@ -1,0 +1,45 @@
+import { db } from "./firebase-config.js";
+import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const url = u => (/^https?:\/\//i.test(u) ? esc(u) : "#");
+const img = u => (typeof u === "string" && u.startsWith("data:image/") ? u : "");
+const slug = t => t.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const load = async n => (await getDocs(collection(db, n))).docs.map(d => ({ id: d.id, ...d.data() }));
+const newest = (a, b) => (b.ts || 0) - (a.ts || 0);
+
+async function run() {
+  const [ev, se, au, ga, le] = await Promise.all(["events", "sermons", "audio", "gallery", "leaders"].map(load));
+
+  // Events and announcements: show those dated today or later, soonest first
+  const today = new Date().toISOString().slice(0, 10);
+  const upcoming = ev.filter(e => (e.date || "") >= today).sort((a, b) => a.date.localeCompare(b.date));
+  const evBox = document.getElementById("events-list");
+  if (evBox && ev.length) {
+    evBox.innerHTML = upcoming.length
+      ? upcoming.map(e => `<div class="box"><h3>${esc(e.title)}</h3><p><strong>${esc(new Date(e.date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</strong></p><p>${esc(e.details)}</p></div>`).join("")
+      : '<div class="box"><p>No upcoming programmes right now. Please check back soon.</p></div>';
+  }
+
+  // Sermons, audio, gallery
+  let h = "";
+  if (se.length) h += '<h3 style="margin-top:36px">Recorded sermons</h3><div class="grid">' + se.sort(newest).map(s => `<div class="box"><h3>${esc(s.title)}</h3><p>${esc(s.speaker)}</p><p><a href="${url(s.url)}" target="_blank" rel="noopener">Watch sermon</a></p></div>`).join("") + "</div>";
+  if (au.length) h += '<h3 style="margin-top:36px">Audio messages</h3><div class="grid">' + au.sort(newest).map(a => `<div class="box"><h3>${esc(a.title)}</h3>${/\.(mp3|m4a|wav|ogg)(\?|$)/i.test(a.url || "") ? `<audio controls preload="none" src="${url(a.url)}" style="width:100%"></audio>` : `<p><a href="${url(a.url)}" target="_blank" rel="noopener">Listen</a></p>`}</div>`).join("") + "</div>";
+  if (ga.length) h += '<h3 style="margin-top:36px">Photo gallery</h3><div class="gal">' + ga.sort(newest).filter(g => img(g.img)).map(g => `<figure><img src="${img(g.img)}" alt="${esc(g.caption)}" loading="lazy"><figcaption>${esc(g.caption)}</figcaption></figure>`).join("") + "</div>";
+  const dyn = document.getElementById("media-dyn");
+  if (dyn) dyn.innerHTML = h;
+
+  // Leaders: names and photos
+  const lm = Object.fromEntries(le.map(l => [l.id, l]));
+  document.querySelectorAll(".person").forEach(el => {
+    const d = lm[slug(el.querySelector("h3").textContent)];
+    if (!d) return;
+    if (d.name) { const p = el.querySelector("p"); p.textContent = d.name; p.classList.remove("tbd"); }
+    const av = el.querySelector(".avatar");
+    if (img(d.photo)) av.innerHTML = `<img src="${img(d.photo)}" alt="${esc(d.name)}">`;
+    else if (d.photo === "") av.innerHTML = "";
+  });
+}
+
+run().catch(e => console.warn("Site data not loaded:", e));
+        
