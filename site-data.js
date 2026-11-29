@@ -53,16 +53,24 @@ async function run() {
   const dyn = document.getElementById("media-dyn");
   if (dyn) dyn.innerHTML = h;
 
-  // Leaders: names and photos
-  const lm = Object.fromEntries(le.map(l => [l.id, l]));
-  document.querySelectorAll(".person").forEach(el => {
-    const d = lm[slug(el.querySelector("h3").textContent)];
-    if (!d) return;
-    if (d.name) { const p = el.querySelector("p"); p.textContent = d.name; p.classList.remove("tbd"); }
-    const av = el.querySelector(".avatar");
-    if (img(d.photo)) av.innerHTML = `<img src="${img(d.photo)}" alt="${esc(d.name)}">`;
-    else if (d.photo === "") av.innerHTML = "";
-  });
+  // Leaders: the admin-managed list (name, photo, order), or the built-in cards until it is set up
+  let seeded = false;
+  try { seeded = (await getDoc(doc(db, "pages", "leaders-meta"))).exists(); } catch (e) {}
+  const box = document.getElementById("leaders-list");
+  if (seeded && box) {
+    const list = le.slice().sort((a, b) => (a.order ?? 9999) - (b.order ?? 9999));
+    box.innerHTML = list.map(d => `<div class="box person"><span class="avatar">${img(d.photo) ? `<img src="${img(d.photo)}" alt="${esc(d.name)}">` : ""}</span><div><h3>${esc(d.office)}</h3>${d.name ? `<p>${esc(d.name)}</p>` : ""}</div></div>`).join("");
+  } else {
+    const lm = Object.fromEntries(le.map(l => [l.id, l]));
+    document.querySelectorAll(".person").forEach(el => {
+      const d = lm[slug(el.querySelector("h3").textContent)];
+      if (!d) return;
+      if (d.name) { const p = el.querySelector("p"); p.textContent = d.name; p.classList.remove("tbd"); }
+      const av = el.querySelector(".avatar");
+      if (img(d.photo)) av.innerHTML = `<img src="${img(d.photo)}" alt="${esc(d.name)}">`;
+      else if (d.photo === "") av.innerHTML = "";
+    });
+  }
 }
 
 run().catch(e => console.warn("Site data not loaded:", e));
