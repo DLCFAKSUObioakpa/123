@@ -1,5 +1,5 @@
 import { db } from "./firebase-config.js";
-import { collection, getDocs, getDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, getDocs, getDoc, doc, addDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const url = u => (/^https?:\/\//i.test(u) ? esc(u) : "#");
@@ -7,6 +7,21 @@ const img = u => (typeof u === "string" && u.startsWith("data:image/") ? u : "")
 const slug = t => t.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const load = async n => (await getDocs(collection(db, n))).docs.map(d => ({ id: d.id, ...d.data() }));
 const newest = (a, b) => (b.ts || 0) - (a.ts || 0);
+
+// Prayer request form: saves to the database, where admins read it
+const pf = document.getElementById("prayer-form");
+if (pf) pf.onsubmit = async e => {
+  e.preventDefault();
+  const f = new FormData(pf), out = document.getElementById("prayer-msg"), b = pf.querySelector("button");
+  if (f.get("website")) return;
+  b.disabled = true; out.textContent = "Sending...";
+  const t = (k, n) => String(f.get(k) || "").trim().slice(0, n);
+  try {
+    await addDoc(collection(db, "prayers"), { name: t("name", 100), contact: t("contact", 100), request: t("request", 2000), ts: Date.now(), done: false });
+    pf.reset(); out.textContent = "Thank you. Your prayer request has been received.";
+  } catch (x) { out.textContent = "Sorry, your request could not be sent. Please try again or message us on WhatsApp."; }
+  b.disabled = false;
+};
 
 async function run() {
   const [ev, se, au, ga, le] = await Promise.all(["events", "sermons", "audio", "gallery", "leaders"].map(load));
