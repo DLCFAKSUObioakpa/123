@@ -1,5 +1,5 @@
 import { db } from "./firebase-config.js";
-import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, getDocs, getDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const url = u => (/^https?:\/\//i.test(u) ? esc(u) : "#");
@@ -10,6 +10,15 @@ const newest = (a, b) => (b.ts || 0) - (a.ts || 0);
 
 async function run() {
   const [ev, se, au, ga, le] = await Promise.all(["events", "sermons", "audio", "gallery", "leaders"].map(load));
+
+  // About us text edited by admins
+  try {
+    const a = await getDoc(doc(db, "pages", "about"));
+    if (a.exists()) for (const k of ["history", "vision", "mission", "beliefs"]) {
+      const el = document.getElementById("about-" + k), v = String(a.data()[k] || "").trim();
+      if (el && v) el.textContent = v;
+    }
+  } catch (e) { console.warn("About text not loaded:", e); }
 
   // Events and announcements: show those dated today or later, soonest first
   const today = new Date().toISOString().slice(0, 10);
@@ -42,4 +51,3 @@ async function run() {
 }
 
 run().catch(e => console.warn("Site data not loaded:", e));
-        
