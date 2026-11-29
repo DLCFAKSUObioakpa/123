@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin | Deeper Life Campus Fellowship</title>
+<link rel="icon" href="logo.jpg">
+<style>
+:root{--navy:#1b3f94;--navy-d:#12296a;--gold:#f07a24;--line:#dcdfe6;--ink:#1d2433}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:#f4f6fb}
+header{background:var(--navy-d);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header b{font-size:1.05rem}
+main{max-width:760px;margin:0 auto;padding:16px}
+h2{margin:0 0 12px;font-size:1.15rem;color:var(--navy)}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:16px}
+label{display:grid;gap:4px;font-weight:600;margin-bottom:12px}
+input,textarea{font:inherit;padding:9px 10px;border:1px solid #aab2c2;border-radius:4px;width:100%;background:#fff}
+button{font:inherit;font-weight:600;padding:9px 16px;border:0;border-radius:4px;background:var(--gold);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+button.sec{background:#e5e9f4}
+button.del{background:#fde4e4;color:#9b1c1c}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+nav button{background:#e5e9f4}
+nav button.on{background:var(--navy);color:#fff}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.av{width:56px;height:56px;border-radius:50%;background:#dfe5f3;object-fit:cover;flex:none}
+.thumb{width:72px;height:54px;object-fit:cover;vertical-align:middle;margin-right:8px}
+.msg{min-height:1.5em;font-weight:600}
+.hide{display:none}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header><b>DLCF AKSU Admin</b><button class="sec hide" id="out">Sign out</button></header>
+<main>
+<div class="card" id="login">
+<h2>Admin sign in</h2>
+<form id="lf" onsubmit="return false">
+<label>Email<input id="em" type="email" autocomplete="username" required></label>
+<label>Password<input id="pw" type="password" autocomplete="current-password" required></label>
+<button>Sign in</button>
+<p class="msg" id="lmsg" style="color:#9b1c1c">Loading... If this message stays, the page scripts did not load.</p>
+</form>
+</div>
+<div id="app" class="hide">
+<nav id="tabs"></nav>
+<p class="msg" id="msg" role="status"></p>
+<div id="panel"></div>
+</div>
+</main>
+
+<script type="module">
+import { auth, db } from "./firebase-config.js";
+import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { collection, getDocs, getDoc, addDoc, deleteDoc, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const $ = s => document.querySelector(s);
+$("#lmsg").textContent = "";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const slug = t => t.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const msg = (t, bad) => { $("#msg").textContent = t; $("#msg").style.color = bad ? "#9b1c1c" : "#17653a"; };
+
+const OFFICES = ["Campus Coordinator", "Pastors", "General Coordinator", "Assistant General Coordinator", "Sisters' Welfare", "Secretary", "Prayer Coordinator", "Media Coordinator", "Financial Secretary", "Evangelism Coordinator", "Head Usher", "Choir Director", "Follow-up Coordinator", "Maintenance Coordinator", "Librarian"];
+
+const KINDS = {
+  events: { label: "Events and announcements", fields: [["title", "Title"], ["date", "Date (it disappears from the site after this day)", "date"], ["details", "Details", "textarea"]] },
+  sermons: { label: "Sermons", fields: [["title", "Title"], ["speaker", "Speaker"], ["url", "Video link (YouTube or other)", "url"]] },
+  audio: { label: "Audio messages", fields: [["title", "Title"], ["url", "Audio link (direct .mp3 link, Google Drive, etc.)", "url"]] },
+  gallery: { label: "Gallery", fields: [["caption", "Caption"]], image: true }
+};
+let tab = "events";
+
+// Shrink photos so they fit in the database (no paid storage needed)
+const shrink = (file, max, square) => new Promise((res, rej) => {
+  const i = new Image();
+  i.onload = () => {
+    const c = document.createElement("canvas"), x = c.getContext("2d");
+    if (square) {
+      const s = Math.min(i.width, i.height);
+      c.width = c.height = max;
+      x.drawImage(i, (i.width - s) / 2, (i.height - s) / 2, s, s, 0, 0, max, max);
+    } else {
+      const r = Math.min(1, max / Math.max(i.width, i.height));
+      c.width = Math.round(i.width * r); c.height = Math.round(i.height * r);
+      x.drawImage(i, 0, 0, c.width, c.height);
+    }
+    res(c.toDataURL("image/jpeg", 0.8));
+  };
+  i.onerror = () => rej(new Error("That file is not a valid image."));
+  i.src = URL.createObjectURL(file);
+});
+
+const lb = (src, ask) => new Promise(res => {
+  const o = document.createElement("div");
+  o.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:50;padding:16px";
+  const i = document.createElement("img"); i.src = src; i.style.cssText = "max-width:100%;max-height:70vh;border-radius:6px;background:#fff";
+  const row = document.createElement("div"); row.style.cssText = "display:flex;gap:10px";
+  const done = v => { o.remove(); res(v); };
+  if (ask) { const y = document.createElement("button"); y.textContent = "Save photo"; y.onclick = () => done(true); row.append(y); }
+  const n = document.createElement("button"); n.className = "sec"; n.textContent = ask ? "Cancel" : "Close"; n.onclick = () => done(false); row.append(n);
+  o.append(i, row); o.onclick = e => { if (e.target === o) done(false); };
+  document.body.append(o);
+});
+
+function buildTabs() {
+  const names = { ...Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.label])), leaders: "Leaders", about: "About us", prayers: "Prayer requests" };
+  $("#tabs").innerHTML = Object.entries(names).map(([k, l]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("");
+}
+$("#tabs").onclick = e => { if (e.target.dataset.t) show(e.target.dataset.t); };
+
+function show(t) {
+  tab = t; msg(""); buildTabs();
+  if (t === "leaders") renderLeaders(); else if (t === "about") renderAbout(); else if (t === "prayers") renderPrayers(); else { renderKind(t); renderList(t); }
+}
+
+function renderKind(k) {
+  const K = KINDS[k];
+  $("#panel").innerHTML = `<div class="card"><h2>Add to ${esc(K.label)}</h2><form id="f">` +
+    K.fields.map(([n, l, t]) => `<label>${esc(l)}${t === "textarea" ? `<textarea name="${n}" rows="3"></textarea>` : `<input name="${n}" type="${t || "text"}" ${n === "caption" ? "" : "required"}>`}</label>`).join("") +
+    (K.image ? '<label>Photo<input name="file" type="file" accept="image/*" required></label>' : "") +
+    `<button>Add</button></form></div><div class="card"><h2>Already on the site</h2><div id="list">Loading…</div></div>`;
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target), d = {};
+    K.fields.forEach(([n]) => d[n] = (fd.get(n) || "").trim());
+    try {
+      if (K.image) d.img = await shrink(fd.get("file"), 1000);
+      d.ts = Date.now();
+      await addDoc(collection(db, k), d);
+      e.target.reset(); msg("Added."); renderList(k);
+    } catch (x) { msg(x.message, true); }
+  };
+}
+
+async function renderList(k) {
+  try {
+    const s = await getDocs(collection(db, k));
+    const items = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const L = $("#list");
+    L.innerHTML = items.length ? items.map(i => `<div class="row"><span>${i.img ? `<img class="thumb" src="${i.img}" alt="">` : ""}${esc(i.title || i.caption || "(no caption)")}${i.date ? " (" + esc(i.date) + ")" : ""}</span><button class="del" data-id="${i.id}">Delete</button></div>`).join("") : "Nothing yet.";
+    L.onclick = async e => {
+      const id = e.target.dataset.id;
+      if (!id || !confirm("Delete this from the site?")) return;
+      try { await deleteDoc(doc(db, k, id)); msg("Deleted."); renderList(k); } catch (x) { msg(x.message, true); }
+    };
+  } catch (x) { msg(x.message, true); }
+}
+
+async function renderAbout() {
+  $("#panel").innerHTML = '<div class="card"><h2>About us text</h2><form id="af">Loading…</form></div>';
+  try {
+    const s = await getDoc(doc(db, "pages", "about")), d = s.exists() ? s.data() : {};
+    const F = [["history", "How the fellowship began", 4], ["vision", "Our vision", 3], ["mission", "Our mission", 3], ["beliefs", "What we believe", 6]];
+    $("#af").innerHTML = F.map(([k, l, r]) => `<label>${l}<textarea name="${k}" rows="${r}">${esc(d[k] || "")}</textarea></label>`).join("") + "<button>Save</button>";
+    $("#af").onsubmit = async e => {
+      e.preventDefault();
+      try { await setDoc(doc(db, "pages", "about"), Object.fromEntries(new FormData(e.target)), { merge: true }); msg("Saved. The website is updated."); } catch (x) { msg(x.message, true); }
+    };
+  } catch (x) { msg(x.message, true); }
+}
+
+async function renderPrayers() {
+  $("#panel").innerHTML = '<div class="card"><h2>Prayer requests</h2><div id="pl">Loading…</div></div>';
+  try {
+    const s = await getDocs(collection(db, "prayers"));
+    const items = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const L = $("#pl");
+    L.innerHTML = items.length ? items.map(i => `<div class="row" style="align-items:flex-start"><div style="flex:1 1 260px"><b>${esc(i.name || "Anonymous")}</b> <small>${esc(new Date(i.ts || 0).toLocaleString("en-GB"))}${i.contact ? " · " + esc(i.contact) : ""}</small><p style="white-space:pre-wrap;margin:6px 0">${esc(i.request)}</p>${i.done ? "<small>Prayed over</small>" : ""}</div><div class="acts"><button class="sec ok" data-id="${i.id}" data-d="${i.done ? "" : "1"}">${i.done ? "Mark as new" : "Mark as prayed"}</button><button class="del" data-id="${i.id}">Delete</button></div></div>`).join("") : "No prayer requests yet.";
+    L.onclick = async e => {
+      const id = e.target.dataset.id; if (!id) return;
+      try {
+        if (e.target.classList.contains("del")) { if (!confirm("Delete this request?")) return; await deleteDoc(doc(db, "prayers", id)); }
+        else await setDoc(doc(db, "prayers", id), { done: !!e.target.dataset.d }, { merge: true });
+        renderPrayers();
+      } catch (x) { msg(x.message, true); }
+    };
+  } catch (x) { msg(x.message, true); }
+}
+
+async function renderLeaders() {
+  $("#panel").innerHTML = '<div class="card"><h2>Add a leader</h2><form id="lf2"><label>Office or title<input name="office" required></label><label>Name<input name="name"></label><label>Photo (optional)<input name="file" type="file" accept="image/*"></label><img id="pv" alt="" style="display:none;width:120px;height:120px;object-fit:cover;border-radius:50%;margin:8px 0"><button>Add leader</button></form></div><div class="card"><h2>Leaders</h2><p>The first one in the list shows first on the website. Tap Save before moving someone.</p><div id="ll">Loading…</div></div>';
+  try {
+    const meta = doc(db, "pages", "leaders-meta");
+    let s = await getDocs(collection(db, "leaders"));
+    if (!(await getDoc(meta)).exists()) {
+      const have = new Set(s.docs.map(d => d.id));
+      await Promise.all(OFFICES.map((o, i) => setDoc(doc(db, "leaders", slug(o)), have.has(slug(o)) ? { order: i * 10 } : { office: o, name: "", photo: "", order: i * 10 }, { merge: true })));
+      await setDoc(meta, { seeded: true });
+      s = await getDocs(collection(db, "leaders"));
+    }
+    const items = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 9999) - (b.order ?? 9999));
+    $("#lf2").onsubmit = async e => {
+      e.preventDefault(); const f = new FormData(e.target);
+      try { const file = f.get("file"), photo = file && file.size ? await shrink(file, 600, true) : ""; await addDoc(collection(db, "leaders"), { office: String(f.get("office")).trim(), name: String(f.get("name")).trim(), photo, order: (items.length ? items[items.length - 1].order ?? 0 : 0) + 10 }); msg("Leader added at the end of the list."); renderLeaders(); } catch (x) { msg(x.message, true); }
+    };
+    $("#lf2").onchange = e => { const f = e.target.files && e.target.files[0]; if (f) { $("#pv").src = URL.createObjectURL(f); $("#pv").style.display = "block"; } };
+    const L = $("#ll");
+    L.innerHTML = items.map(d => `<div class="row" data-id="${d.id}"><div style="display:flex;gap:10px;align-items:center;flex:1 1 260px"><img class="av" alt="" ${d.photo ? `src="${d.photo}"` : ""}><div style="flex:1"><input class="of" value="${esc(d.office || "")}" placeholder="Office or title"><input class="nm" value="${esc(d.name || "")}" placeholder="Name"></div></div><div class="acts"><button class="sec mv" data-d="-1">Move up</button><button class="sec mv" data-d="1">Move down</button><input class="ph" type="file" accept="image/*" hidden><button class="sec up">Photo</button><button class="sec rm">Remove photo</button><button class="sv">Save</button><button class="del dl">Delete</button></div></div>`).join("") || "No leaders yet.";
+    const ref = r => doc(db, "leaders", r.dataset.id);
+    L.onclick = async e => {
+      const r = e.target.closest(".row"); if (!r) return; const c = e.target.classList;
+      try {
+        if (c.contains("av") && e.target.getAttribute("src")) lb(e.target.src);
+        if (c.contains("up")) r.querySelector(".ph").click();
+        if (c.contains("sv")) { await setDoc(ref(r), { office: r.querySelector(".of").value.trim(), name: r.querySelector(".nm").value.trim() }, { merge: true }); msg("Saved."); }
+        if (c.contains("rm") && confirm("Remove this photo?")) { await setDoc(ref(r), { photo: "" }, { merge: true }); r.querySelector(".av").removeAttribute("src"); msg("Photo removed."); }
+        if (c.contains("dl") && confirm("Delete this leader from the website?")) { await deleteDoc(ref(r)); msg("Leader deleted."); renderLeaders(); }
+        if (c.contains("mv")) {
+          const i = items.findIndex(d => d.id === r.dataset.id), j = i + Number(e.target.dataset.d);
+          if (j < 0 || j >= items.length) return;
+          [items[i], items[j]] = [items[j], items[i]];
+          await Promise.all(items.map((d, k) => setDoc(doc(db, "leaders", d.id), { order: k * 10 }, { merge: true })));
+          msg("Order saved."); renderLeaders();
+        }
+      } catch (x) { msg(x.message, true); }
+    };
+    L.onchange = async e => {
+      if (!e.target.classList.contains("ph") || !e.target.files[0]) return;
+      const r = e.target.closest(".row");
+      try {
+        const p = await shrink(e.target.files[0], 600, true);
+        const ok = await lb(p, true); e.target.value = "";
+        if (!ok) return;
+        await setDoc(ref(r), { photo: p }, { merge: true });
+        r.querySelector(".av").src = p; msg("Photo saved.");
+      } catch (x) { msg(x.message, true); }
+    };
+  } catch (x) { msg(x.message, true); }
+}
+
+onAuthStateChanged(auth, u => {
+  $("#login").classList.toggle("hide", !!u);
+  $("#app").classList.toggle("hide", !u);
+  $("#out").classList.toggle("hide", !u);
+  if (u) show(tab);
+});
+$("#lf").onsubmit = async e => {
+  e.preventDefault(); $("#lmsg").textContent = "";
+  try { await signInWithEmailAndPassword(auth, $("#em").value.trim(), $("#pw").value); $("#pw").value = ""; }
+  catch (x) { const c = x.code || ""; $("#lmsg").textContent = ["auth/invalid-credential","auth/wrong-password","auth/user-not-found","auth/invalid-email"].includes(c) ? "Wrong email or password." : "Sign-in problem: " + (c || x.message); }
+};
+$("#out").onclick = () => signOut(auth);
+</script>
+</body>
+</html>
