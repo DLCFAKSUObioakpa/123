@@ -54,6 +54,14 @@ table{border-collapse:collapse;width:100%;margin-top:20px}
 th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line)}
 th{background:var(--navy);color:var(--white);font-weight:600}
 .pre{white-space:pre-line}
+.box b{color:var(--ink)}
+.box .btn{margin-top:6px}
+.live iframe{display:block;width:100%;aspect-ratio:16/9;border:0;margin-top:16px;background:#000}
+.live .btns{margin-top:16px}
+.soc{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.soc a{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--navy);color:#fff}
+.soc a:hover{background:var(--gold);color:#1a1405}
+.soc svg{width:22px;height:22px;fill:currentColor}
 .avatar img,.gal img{cursor:zoom-in}
 #lb{position:fixed;inset:0;z-index:50;background:rgba(10,15,30,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;cursor:zoom-out}
 #lb[hidden]{display:none}
@@ -140,6 +148,123 @@ header .wrap{position:relative}
 <div class="box person"><span class="avatar"><img src="photos/evangelism-coordinator.jpg" alt="Evangelism Coordinator" loading="lazy" onerror="this.remove()"></span><div><h3>Evangelism Coordinator</h3><p class="tbd">Add name</p></div></div>
 <div class="box person"><span class="avatar"><img src="photos/head-usher.jpg" alt="Head Usher" loading="lazy" onerror="this.remove()"></span><div><h3>Head Usher</h3><p class="tbd">Add name</p></div></div>
 <div class="box person"><span class="avatar"><img src="photos/choir-director.jpg" alt="Choir Director" loading="lazy" onerror="this.remove()"></span><div><h3>Choir Director</h3><p class="tbd">Add name</p></div></div>
+<div class="box person"><span class="avatar"><img src="photos/follow-up-coordinator.jpg" alt="Follow-up Coordinator" loading="lazy" onerror="this.remove()"></span><div><h3>Follow-up Coordinator</h3><p class="tbd">Add name</p></div></div>
+<div class="box person"><span class="avatar"><img src="photos/maintenance-coordinator.jpg" alt="Maintenance Coordinator" loading="lazy" onerror="this.remove()"></span><div><h3>Maintenance Coordinator</h3><p class="tbd">Add name</p></div></div>
+<div class="box person"><span class="avatar"><img src="photos/librarian.jpg" alt="Librarian" loading="lazy" onerror="this.remove()"></span><div><h3>Librarian</h3><p class="tbd">Add name</p></div></div>
+</div>
+</div>
+</section>
+
+<section id="services">
+<div class="wrap">
+<h2>Services and programmes</h2>
+<p class="lede">Come as you are. All students and staff are welcome at every meeting.</p>
+<table>
+<thead><tr><th>Meeting</th><th>Day</th><th>Time</th><th>Venue</th></tr></thead>
+<tbody id="svc-body">
+<tr><td>Sunday worship service</td><td>Sunday</td><td class="tbd">Add time</td><td class="tbd">Add venue</td></tr>
+<tr><td>Bible study</td><td class="tbd">Add day</td><td class="tbd">Add time</td><td class="tbd">Add venue</td></tr>
+<tr><td>Prayer and revival hour</td><td class="tbd">Add day</td><td class="tbd">Add time</td><td class="tbd">Add venue</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="media">
+<div class="wrap">
+<h2>Sermons and media</h2>
+<p class="lede">Catch up on messages you missed or share them with a friend.</p>
+<div class="grid">
+<div class="box"><h3>Recorded sermons</h3><p>Link to your YouTube playlist.</p></div>
+<div class="box"><h3>Audio messages</h3><p>Link to audio files or a podcast page.</p></div>
+<div class="box"><h3>Photo gallery</h3><p>Link to an album of fellowship photographs.</p></div>
+</div>
+<div id="media-dyn"></div>
+</div>
+</section>
+
+<section id="live">
+<div class="wrap">
+<h2>Live streaming</h2>
+<p class="lede">Join our services online from your hostel or anywhere else.</p>
+<div class="embed" id="live-box"><p>The live stream link will appear here during services.</p></div>
+</div>
+</section>
+
+<section id="events">
+<div class="wrap">
+<h2>Events and announcements</h2>
+<div class="grid" id="events-list">
+<div class="box"><h3>Upcoming programme</h3><p>Add the title, date and venue.</p></div>
+<div class="box"><h3>Special event</h3><p>Add the title, date and venue.</p></div>
+<div class="box"><h3>Notice</h3><p>Add important announcements for members.</p></div>
+</div>
+</div>
+</section>
+
+<section id="prayer">
+<div class="wrap">
+<h2>Prayer requests</h2>
+<p class="lede">Tell us how we can pray with you. Our prayer team will remember your request.</p>
+<form id="prayer-form">
+<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+<label>Name (optional)<input name="name" autocomplete="name"></label>
+<label>Phone or email (optional)<input name="contact"></label>
+<label>Your prayer request<textarea name="request" rows="5" required></textarea></label>
+<button class="btn" type="submit">Send prayer request</button>
+</form>
+<p id="prayer-msg" class="note" role="status"></p>
+<p class="note">Your request is seen only by our fellowship admins.</p>
+</div>
+</section>
+
+<section id="giving">
+<div class="wrap">
+<h2>Online giving</h2>
+<p class="lede">Give your tithes, offerings and donations to support the work of the fellowship.</p>
+<div class="grid" id="giving-list">
+<div class="box"><h3>Giving details</h3><p>Giving details will be added here soon.</p></div>
+</div>
+<p class="note pre" id="giving-note"></p>
+</div>
+</section>
+
+<section id="contact">
+<div class="wrap">
+<h2>Contact us</h2>
+<div class="grid">
+<div class="box"><h3>Address</h3><p class="pre" id="c-address">Deeper Life Campus Fellowship
+Akwa Ibom State University
+Obio Akpa campus</p></div>
+<div class="box" id="c-phone-box" hidden><h3>Phone</h3><p><a id="c-phone" href="#"></a></p></div>
+<div class="box" id="c-wa-box" hidden><h3>WhatsApp</h3><p><a id="c-wa" href="#" target="_blank" rel="noopener">Chat with us</a></p></div>
+<div class="box" id="c-mail-box" hidden><h3>Email</h3><p><a id="c-mail" href="#"></a></p></div>
+<div class="box" id="c-soc-box" hidden><h3>Follow us</h3><div class="soc" id="c-soc"></div></div>
+</div>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">&copy; <span id="yr">2026</span> Deeper Life Campus Fellowship, AKSU Obio Akpa. All rights reserved.</div>
+</footer>
+
+<div id="lb" hidden role="dialog" aria-label="Photo preview"><img alt=""><p></p></div>
+<script>
+const btn=document.querySelector('.menu-btn'),nav=document.getElementById('nav');
+btn.addEventListener('click',()=>{const o=nav.classList.toggle('open');btn.setAttribute('aria-expanded',o)});
+nav.addEventListener('click',e=>{if(e.target.tagName==='A'){nav.classList.remove('open');btn.setAttribute('aria-expanded',false)}});
+document.getElementById('yr').textContent=new Date().getFullYear();
+const lb=document.getElementById('lb'),lbi=lb.querySelector('img'),lbc=lb.querySelector('p');
+document.addEventListener('click',e=>{const t=e.target;
+if(t.matches('.avatar img,.gal img')){const b=t.closest('.person,figure');lbi.src=t.src;lbc.textContent=b?b.innerText.trim():'';lb.hidden=false}
+else if(!lb.hidden)lb.hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')lb.hidden=true});
+</script>
+<script type="module" src="site-data.js"></script>
+</body>
+</html>
+></span><div><h3>Choir Director</h3><p class="tbd">Add name</p></div></div>
 <div class="box person"><span class="avatar"><img src="photos/follow-up-coordinator.jpg" alt="Follow-up Coordinator" loading="lazy" onerror="this.remove()"></span><div><h3>Follow-up Coordinator</h3><p class="tbd">Add name</p></div></div>
 <div class="box person"><span class="avatar"><img src="photos/maintenance-coordinator.jpg" alt="Maintenance Coordinator" loading="lazy" onerror="this.remove()"></span><div><h3>Maintenance Coordinator</h3><p class="tbd">Add name</p></div></div>
 <div class="box person"><span class="avatar"><img src="photos/librarian.jpg" alt="Librarian" loading="lazy" onerror="this.remove()"></span><div><h3>Librarian</h3><p class="tbd">Add name</p></div></div>
