@@ -125,3 +125,13 @@ async function siteDetails() {
 
 siteDetails().catch(e => console.warn("Site details not loaded:", e));
 
+tContent = ct.phone; $id("c-phone").href = "tel:" + ct.phone.replace(/[^\d+]/g, ""); show("c-phone-box"); }
+  const wa = String(ct.whatsapp || "").replace(/\D/g, "");
+  if (wa && $id("c-wa")) { $id("c-wa").href = "https://wa.me/" + wa; show("c-wa-box"); }
+  if (ct.email && $id("c-mail")) { $id("c-mail").textContent = ct.email; $id("c-mail").href = "mailto:" + ct.email; show("c-mail-box"); }
+  const soc = Object.entries(ICONS).filter(([k]) => safe(ct[k])).map(([k, [l, p]]) => `<a href="${esc(safe(ct[k]))}" target="_blank" rel="noopener" aria-label="${l}" title="${l}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></a>`).join("");
+  if (soc && $id("c-soc")) { $id("c-soc").innerHTML = soc; show("c-soc-box"); }
+}
+
+siteDetails().catch(e => console.warn("Site details not loaded:", e));
+
